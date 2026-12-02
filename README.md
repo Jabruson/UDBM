@@ -1,6 +1,28 @@
-# UDBM-ICML26 [Link of the paper](https://proceedings.mlr.press/v306/tu26d.html)
+<div align="center">
 
-Official training and evaluation code for **Uncertainty-Aware Diffusion Bridge Model (UDBM)**.
+# UDBM
+
+**Uncertainty-Aware Diffusion Bridge Model for All-in-One Image Restoration**
+
+<a href="https://proceedings.mlr.press/v306/tu26d.html"><img src="https://img.shields.io/badge/Paper-ICML%202026-2563eb?style=for-the-badge" alt="ICML 2026 paper"></a>
+<a href="https://arxiv.org/abs/2601.21592"><img src="https://img.shields.io/badge/arXiv-2601.21592-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white" alt="arXiv paper"></a>
+
+<br>
+<sub>Official training and evaluation code for UDBM.</sub>
+
+<br><br>
+
+<a href="#repository-structure">Overview</a> &nbsp;·&nbsp;
+<a href="#installation">Installation</a> &nbsp;·&nbsp;
+<a href="#model-zoo">Model Zoo</a> &nbsp;·&nbsp;
+<a href="#aio-set2-udbm">Set2</a> &nbsp;·&nbsp;
+<a href="#citation">Citation</a>
+
+</div>
+
+UDBM is an uncertainty-aware diffusion bridge framework for all-in-one image
+restoration. The repository contains the original UDBM-S/M/L implementation
+and the AIO Set2 training and evaluation entrypoints.
 
 UDBM uses:
 
@@ -26,6 +48,7 @@ UDBM-ICML26/
 |-- data/                       # universal paired dataset loader
 |-- metrics/                    # PSNR, SSIM, NIQE utilities
 |-- pretrained/                 # optional downloaded checkpoints
+|-- set2/                       # UDBM AIO Set2 training and evaluation
 |-- src_s1/
 |   |-- model_udbm_s1_s.py
 |   |-- model_udbm_s1_m.py
@@ -176,7 +199,6 @@ The pretrained weights are not stored in this repository because the files are l
 Download the full `pretrained/` directory from Google Drive and place it in the repository root.
 
 Google Drive:
-
 
 [Google Drive Link](https://drive.google.com/file/d/1ik59tZuTUJ-v_CnV66Eg0xYwRO8_haNJ/view?usp=drive_link)
 
@@ -548,6 +570,154 @@ CUDA_VISIBLE_DEVICES=0,1 VARIANT=L DATAROOT=./datasets/all_in_one sh train.sh
 - Use `accelerate launch` for multi-GPU training. The `--gpu` argument is kept for simple single-process debugging.
 - `metrics/niqe.py` loads `metrics/niqe_pris_params.npz` from this repository.
 
+## AIO Set2: UDBM
+
+The `set2/` directory adds the UDBM single-bridge implementation for the
+AIO Set2 experiments. It is maintained as an independent entrypoint so that
+the original UDBM-S/M/L scripts above keep their original behavior.
+
+UDBM uses the same frozen Stage-1 uncertainty estimator and trains a
+six-channel Stage-2 Restormer on `[x_input, x_t]` with the uncertainty-aware
+single-bridge schedule. The released configuration uses a Stage-2 dimension
+of `36`, a Stage-1 dimension of `16`, AdamW with learning rate `2e-4`, EMA,
+and L1 plus FFT loss with FFT weight `0.1`.
+
+The two available AIO settings are:
+
+| Setting | Degradation families | Code entrypoint |
+|---|---|---|
+| Set5 | denoise, derain, dehaze, deblur, enhancement | `set2/train_stage2_udbmv1.py` |
+| Set3 | denoise, derain, dehaze | `set2/train_stage2_udbmv1_set3.py` |
+
+The Set2 code tree is:
+
+```text
+set2/
+|-- train_stage2_udbmv1.py
+|-- train_stage2_udbmv1_set3.py
+|-- test_stage2_udbmv1.py
+|-- test_stage2_udbmv1_set3.py
+|-- udbm_v1_models.py
+|-- udbm_v1_train_common.py
+|-- eval_set2.py
+|-- models/
+|-- utils/
+`-- data_dir/
+```
+
+Install the additional dependencies for this branch with:
+
+```bash
+pip install -r set2/requirements.txt
+```
+
+### Set2 Dataset
+
+Set2 uses the AIO dataset layout below. Set `UDBM_V1_DATA_ROOT` to the
+directory containing `Train/` and `Test/`:
+
+```bash
+export UDBM_V1_DATA_ROOT=/path/to/all_in_one_set2
+```
+
+The required directories are:
+
+```text
+<all_in_one_set2>/
+|-- Train/
+|   |-- Denoise/
+|   |-- Derain/
+|   |-- Dehaze/
+|   |-- Deblur/blur/
+|   |-- Deblur/sharp/
+|   `-- Enhance/{low,gt}/
+`-- Test/
+    |-- denoise/bsd68/
+    |-- derain/Rain100L/
+    |-- dehaze/
+    |-- deblur/gopro/
+    `-- enhance/lol/
+```
+
+### Set2 Weights
+
+The Set2 weights are distributed separately because the four checkpoint files
+are too large for normal GitHub storage. Download the single zip archive from
+one of the links below and extract it into `set2/`:
+
+Google Drive: **[Set2 weights ZIP link to be added]**  
+Baidu Netdisk: **[Set2 weights ZIP link and extraction code to be added]**
+
+After extraction, the layout must be:
+
+```text
+set2/weights/
+|-- set5/
+|   |-- stage1_final.ckpt
+|   `-- stage2_final.ckpt
+`-- set3/
+    |-- stage1_final.ckpt
+    `-- stage2_final.ckpt
+```
+
+`stage1_final.ckpt` is the frozen Stage-1 checkpoint and `stage2_final.ckpt`
+is the final UDBM Stage-2 checkpoint. The test scripts load the matching
+files from this layout by default.
+
+### Set2 Training
+
+Train the Set5 model on four GPUs:
+
+```bash
+cd set2
+CUDA_VISIBLE_DEVICES=0,1,2,3 python train_stage2_udbmv1.py \
+  --cuda_visible_devices 0,1,2,3 \
+  --master_port 29517 \
+  --devices 4 \
+  --epochs 150
+```
+
+Train the Set3 model:
+
+```bash
+cd set2
+CUDA_VISIBLE_DEVICES=0,1,2,3 python train_stage2_udbmv1_set3.py \
+  --cuda_visible_devices 0,1,2,3 \
+  --master_port 29518 \
+  --devices 4 \
+  --epochs 150
+```
+
+The training scripts initialize Stage 2 from the matching `stage1_final.ckpt`
+and save new checkpoints under `set2/checkpoints/set5/` or
+`set2/checkpoints/set3/`.
+
+### Set2 Evaluation
+
+Evaluate all Set5 task families without saving restored images:
+
+```bash
+cd set2
+CUDA_VISIBLE_DEVICES=0 python test_stage2_udbmv1.py \
+  --cuda 0 \
+  --no_save_results
+```
+
+Evaluate Set3:
+
+```bash
+cd set2
+CUDA_VISIBLE_DEVICES=0 python test_stage2_udbmv1_set3.py \
+  --cuda 0 \
+  --no_save_results
+```
+
+Both commands write per-task PSNR/SSIM and aggregate values to
+`set2/results/set5/metrics.json` or `set2/results/set3/metrics.json`.
+Remove `--no_save_results` when restored images are also required. Use
+`--mode 0`, `1`, `2`, `3`, `4`, `5`, or `6` to select denoising, deraining,
+dehazing, deblurring, enhancement, the Set3 task group, or all Set5 tasks.
+
 ## Citation
 
 ```bibtex
@@ -559,5 +729,4 @@ CUDA_VISIBLE_DEVICES=0,1 VARIANT=L DATAROOT=./datasets/all_in_one sh train.sh
   year = 	 {2026},
   volume = 	 {306},
 }
-
 ```
