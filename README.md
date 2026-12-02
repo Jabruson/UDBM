@@ -572,15 +572,6 @@ CUDA_VISIBLE_DEVICES=0,1 VARIANT=L DATAROOT=./datasets/all_in_one sh train.sh
 
 ## AIO Set2: UDBM
 
-The `set2/` directory adds the UDBM single-bridge implementation for the
-AIO Set2 experiments. It is maintained as an independent entrypoint so that
-the original UDBM-S/M/L scripts above keep their original behavior.
-
-UDBM uses the same frozen Stage-1 uncertainty estimator and trains a
-six-channel Stage-2 Restormer on `[x_input, x_t]` with the uncertainty-aware
-single-bridge schedule. The released configuration uses a Stage-2 dimension
-of `36`, a Stage-1 dimension of `16`, AdamW with learning rate `2e-4`, EMA,
-and L1 plus FFT loss with FFT weight `0.1`.
 
 The two available AIO settings are:
 
@@ -641,12 +632,11 @@ The required directories are:
 
 ### Set2 Weights
 
-The Set2 weights are distributed separately because the four checkpoint files
-are too large for normal GitHub storage. Download the single zip archive from
-one of the links below and extract it into `set2/`:
+Download the zip and extract it into `set2/`:
 
-Google Drive: **[Set2 weights ZIP link to be added]**  
-Baidu Netdisk: **[Set2 weights ZIP link and extraction code to be added]**
+Google Drive: **[Google Drive](https://drive.google.com/file/d/1FWHV9mWYZSKRMPPrlUZ3EfRwU11IHvN8/view?usp=sharing)**  
+Baidu Netdisk: **[提取码: s9s4](https://pan.baidu.com/s/1qEX_LqgtKylkYeRVXEDkEA)**
+
 
 After extraction, the layout must be:
 
@@ -694,7 +684,7 @@ and save new checkpoints under `set2/checkpoints/set5/` or
 
 ### Set2 Evaluation
 
-Evaluate all Set5 task families without saving restored images:
+Evaluate all Set5 task without saving restored images:
 
 ```bash
 cd set2
@@ -712,11 +702,6 @@ CUDA_VISIBLE_DEVICES=0 python test_stage2_udbmv1_set3.py \
   --no_save_results
 ```
 
-Both commands write per-task PSNR/SSIM and aggregate values to
-`set2/results/set5/metrics.json` or `set2/results/set3/metrics.json`.
-Remove `--no_save_results` when restored images are also required. Use
-`--mode 0`, `1`, `2`, `3`, `4`, `5`, or `6` to select denoising, deraining,
-dehazing, deblurring, enhancement, the Set3 task group, or all Set5 tasks.
 
 ## Citation
 
